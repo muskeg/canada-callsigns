@@ -13,7 +13,9 @@ import (
 
 func TestLoaderRefresh(t *testing.T) {
 	archive := sampleArchive(t, sampleData)
+	updatedAt := time.Date(2026, time.December, 20, 9, 30, 0, 0, time.UTC)
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Last-Modified", updatedAt.Format(http.TimeFormat))
 		_, _ = writer.Write(archive)
 	}))
 	defer server.Close()
@@ -25,6 +27,45 @@ func TestLoaderRefresh(t *testing.T) {
 	}
 	if store.Metadata().RecordCount != 2 {
 		t.Fatalf("record count = %d, want 2", store.Metadata().RecordCount)
+	}
+	if dataUpdatedAt := store.Metadata().DataUpdatedAt; dataUpdatedAt == nil || !dataUpdatedAt.Equal(updatedAt) {
+		t.Fatalf("data updated at = %v, want %v", dataUpdatedAt, updatedAt)
+	}
+}
+
+func TestLoaderUsesArchiveTimestampWithoutLastModifiedHeader(t *testing.T) {
+	updatedAt := time.Date(2026, time.December, 18, 7, 0, 0, 0, time.UTC)
+	archive := sampleArchiveAt(t, sampleData, updatedAt)
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		_, _ = writer.Write(archive)
+	}))
+	defer server.Close()
+
+	store := NewStore(server.URL)
+	loader := Loader{Client: server.Client(), SourceURL: server.URL, Store: store}
+	if err := loader.Refresh(context.Background()); err != nil {
+		t.Fatalf("Refresh() error = %v", err)
+	}
+	dataUpdatedAt := store.Metadata().DataUpdatedAt
+	if dataUpdatedAt == nil || !dataUpdatedAt.Equal(updatedAt) {
+		t.Fatalf("data updated at = %v, want %v", dataUpdatedAt, updatedAt)
+	}
+}
+
+func TestLoaderOmitsUnknownDataUpdateTime(t *testing.T) {
+	archive := sampleArchive(t, sampleData)
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		_, _ = writer.Write(archive)
+	}))
+	defer server.Close()
+
+	store := NewStore(server.URL)
+	loader := Loader{Client: server.Client(), SourceURL: server.URL, Store: store}
+	if err := loader.Refresh(context.Background()); err != nil {
+		t.Fatalf("Refresh() error = %v", err)
+	}
+	if dataUpdatedAt := store.Metadata().DataUpdatedAt; dataUpdatedAt != nil {
+		t.Fatalf("data updated at = %v, want omitted", dataUpdatedAt)
 	}
 }
 
@@ -86,10 +127,18 @@ func TestLoaderRetriesTransientFailure(t *testing.T) {
 }
 
 func sampleArchive(t *testing.T, contents string) []byte {
+	return sampleArchiveAt(t, contents, time.Time{})
+}
+
+func sampleArchiveAt(t *testing.T, contents string, updatedAt time.Time) []byte {
 	t.Helper()
 	var buffer bytes.Buffer
 	writer := zip.NewWriter(&buffer)
-	file, err := writer.Create("amateur_delim.txt")
+	header := &zip.FileHeader{Name: "amateur_delim.txt", Method: zip.Deflate}
+	if !updatedAt.IsZero() {
+		header.SetModTime(updatedAt)
+	}
+	file, err := writer.CreateHeader(header)
 	if err != nil {
 		t.Fatal(err)
 	}

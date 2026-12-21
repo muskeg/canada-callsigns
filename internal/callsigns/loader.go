@@ -2,11 +2,13 @@ package callsigns
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
 	"context"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -24,6 +26,11 @@ type Loader struct {
 	RetryAttempts int
 	RetryDelay    time.Duration
 	CurlPath      string
+}
+
+type downloadedArchive struct {
+	data      []byte
+	updatedAt time.Time
 }
 
 func (l *Loader) Refresh(ctx context.Context) error {
@@ -59,52 +66,69 @@ func (l *Loader) refresh(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	records, err := parseArchive(archive)
+	records, archiveUpdatedAt, err := parseArchiveMetadata(archive.data)
 	if err != nil {
 		return err
 	}
-	l.Store.Replace(records, time.Now().UTC())
+	updatedAt := archive.updatedAt
+	if updatedAt.IsZero() {
+		updatedAt = archiveUpdatedAt
+	}
+	l.Store.Replace(records, time.Now().UTC(), updatedAt)
 	return nil
 }
 
-func (l *Loader) downloadArchive(ctx context.Context) ([]byte, error) {
+func (l *Loader) downloadArchive(ctx context.Context) (downloadedArchive, error) {
 	if l.CurlPath != "" {
 		return l.downloadArchiveWithCurl(ctx)
 	}
 	return l.downloadArchiveWithHTTP(ctx)
 }
 
-func (l *Loader) downloadArchiveWithHTTP(ctx context.Context) ([]byte, error) {
+func (l *Loader) downloadArchiveWithHTTP(ctx context.Context) (downloadedArchive, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, l.SourceURL, nil)
 	if err != nil {
-		return nil, fmt.Errorf("create download request: %w", err)
+		return downloadedArchive{}, fmt.Errorf("create download request: %w", err)
 	}
 	request.Header.Set("User-Agent", "canada-callsigns/1.0")
 
 	response, err := l.Client.Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("download callsign archive: %w", err)
+		return downloadedArchive{}, fmt.Errorf("download callsign archive: %w", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, fmt.Errorf("download callsign archive: unexpected HTTP status %s", response.Status)
+		return downloadedArchive{}, fmt.Errorf("download callsign archive: unexpected HTTP status %s", response.Status)
 	}
 
 	archive, err := io.ReadAll(io.LimitReader(response.Body, maxArchiveSize+1))
 	if err != nil {
-		return nil, fmt.Errorf("read callsign archive: %w", err)
+		return downloadedArchive{}, fmt.Errorf("read callsign archive: %w", err)
 	}
 	if len(archive) > maxArchiveSize {
-		return nil, fmt.Errorf("callsign archive exceeds %d bytes", maxArchiveSize)
+		return downloadedArchive{}, fmt.Errorf("callsign archive exceeds %d bytes", maxArchiveSize)
 	}
-	return archive, nil
+	return downloadedArchive{
+		data:      archive,
+		updatedAt: parseLastModified(response.Header.Get("Last-Modified")),
+	}, nil
 }
 
-func (l *Loader) downloadArchiveWithCurl(ctx context.Context) ([]byte, error) {
+func (l *Loader) downloadArchiveWithCurl(ctx context.Context) (downloadedArchive, error) {
 	timeoutSeconds := 120
 	if l.Client != nil && l.Client.Timeout > 0 {
 		timeoutSeconds = max(int(l.Client.Timeout.Seconds()), 1)
 	}
+	headers, err := os.CreateTemp("", "canada-callsigns-headers-*")
+	if err != nil {
+		return downloadedArchive{}, fmt.Errorf("create curl header file: %w", err)
+	}
+	headerPath := headers.Name()
+	defer os.Remove(headerPath)
+	if err := headers.Close(); err != nil {
+		return downloadedArchive{}, fmt.Errorf("close curl header file: %w", err)
+	}
+
 	command := exec.CommandContext(
 		ctx,
 		l.CurlPath,
@@ -117,23 +141,36 @@ func (l *Loader) downloadArchiveWithCurl(ctx context.Context) ([]byte, error) {
 		"--max-time", fmt.Sprint(timeoutSeconds),
 		"--max-filesize", fmt.Sprint(maxArchiveSize),
 		"--user-agent", "canada-callsigns/1.0",
+		"--dump-header", headerPath,
 		"--",
 		l.SourceURL,
 	)
 	archive, err := command.Output()
 	if err != nil {
-		return nil, fmt.Errorf("download callsign archive with curl: %w", err)
+		return downloadedArchive{}, fmt.Errorf("download callsign archive with curl: %w", err)
 	}
 	if len(archive) > maxArchiveSize {
-		return nil, fmt.Errorf("callsign archive exceeds %d bytes", maxArchiveSize)
+		return downloadedArchive{}, fmt.Errorf("callsign archive exceeds %d bytes", maxArchiveSize)
 	}
-	return archive, nil
+	headerData, err := os.ReadFile(headerPath)
+	if err != nil {
+		return downloadedArchive{}, fmt.Errorf("read curl headers: %w", err)
+	}
+	return downloadedArchive{
+		data:      archive,
+		updatedAt: lastModifiedFromHeaders(string(headerData)),
+	}, nil
 }
 
 func parseArchive(archive []byte) ([]Record, error) {
+	records, _, err := parseArchiveMetadata(archive)
+	return records, err
+}
+
+func parseArchiveMetadata(archive []byte) ([]Record, time.Time, error) {
 	reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
 	if err != nil {
-		return nil, fmt.Errorf("open callsign archive: %w", err)
+		return nil, time.Time{}, fmt.Errorf("open callsign archive: %w", err)
 	}
 
 	for _, file := range reader.File {
@@ -144,21 +181,45 @@ func parseArchive(archive []byte) ([]Record, error) {
 			continue
 		}
 		if file.UncompressedSize64 > maxTextSize {
-			return nil, fmt.Errorf("callsign text exceeds %d bytes", maxTextSize)
+			return nil, time.Time{}, fmt.Errorf("callsign text exceeds %d bytes", maxTextSize)
 		}
 		text, err := file.Open()
 		if err != nil {
-			return nil, fmt.Errorf("open callsign text: %w", err)
+			return nil, time.Time{}, fmt.Errorf("open callsign text: %w", err)
 		}
 		records, parseErr := parseRecords(text)
 		closeErr := text.Close()
 		if parseErr != nil {
-			return nil, parseErr
+			return nil, time.Time{}, parseErr
 		}
 		if closeErr != nil {
-			return nil, fmt.Errorf("close callsign text: %w", closeErr)
+			return nil, time.Time{}, fmt.Errorf("close callsign text: %w", closeErr)
 		}
-		return records, nil
+		updatedAt := file.Modified
+		if updatedAt.IsZero() || updatedAt.Year() < 1980 {
+			updatedAt = time.Time{}
+		}
+		return records, updatedAt, nil
 	}
-	return nil, fmt.Errorf("archive does not contain amateur_delim.txt")
+	return nil, time.Time{}, fmt.Errorf("archive does not contain amateur_delim.txt")
+}
+
+func parseLastModified(value string) time.Time {
+	updatedAt, err := http.ParseTime(value)
+	if err != nil {
+		return time.Time{}
+	}
+	return updatedAt.UTC()
+}
+
+func lastModifiedFromHeaders(headers string) time.Time {
+	var updatedAt time.Time
+	scanner := bufio.NewScanner(strings.NewReader(headers))
+	for scanner.Scan() {
+		name, value, ok := strings.Cut(scanner.Text(), ":")
+		if ok && strings.EqualFold(name, "Last-Modified") {
+			updatedAt = parseLastModified(strings.TrimSpace(value))
+		}
+	}
+	return updatedAt
 }

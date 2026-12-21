@@ -33,6 +33,7 @@ type Metadata struct {
 	ProvinceCounts    map[string]int `json:"province_counts"`
 	SourceURL         string         `json:"source_url"`
 	LoadedAt          time.Time      `json:"loaded_at"`
+	DataUpdatedAt     *time.Time     `json:"data_updated_at,omitempty"`
 	LastRefreshAt     time.Time      `json:"last_refresh_at"`
 	LastRefreshError  string         `json:"last_refresh_error,omitempty"`
 	RefreshInProgress bool           `json:"refresh_in_progress"`

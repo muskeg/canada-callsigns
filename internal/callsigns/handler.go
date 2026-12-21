@@ -107,11 +107,15 @@ func (h Handler) health(writer http.ResponseWriter, _ *http.Request) {
 		writeJSON(writer, http.StatusServiceUnavailable, map[string]any{"status": "starting"})
 		return
 	}
-	writeJSON(writer, http.StatusOK, map[string]any{
+	response := map[string]any{
 		"status":         "ok",
 		"record_count":   metadata.RecordCount,
 		"data_loaded_at": metadata.LoadedAt,
-	})
+	}
+	if metadata.DataUpdatedAt != nil {
+		response["data_updated_at"] = metadata.DataUpdatedAt
+	}
+	writeJSON(writer, http.StatusOK, response)
 }
 
 func positiveInt(raw string, defaultValue, maximum int) (int, error) {

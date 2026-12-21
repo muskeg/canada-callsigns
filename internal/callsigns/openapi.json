@@ -268,6 +268,11 @@
           },
           "source_url": { "type": "string", "format": "uri" },
           "loaded_at": { "type": "string", "format": "date-time" },
+          "data_updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the upstream dataset was last updated, from the source response or archive metadata when available."
+          },
           "last_refresh_at": { "type": "string", "format": "date-time" },
           "last_refresh_error": { "type": "string" },
           "refresh_in_progress": { "type": "boolean" }
@@ -279,7 +284,8 @@
         "properties": {
           "status": { "type": "string", "const": "ok" },
           "record_count": { "type": "integer", "minimum": 0 },
-          "data_loaded_at": { "type": "string", "format": "date-time" }
+          "data_loaded_at": { "type": "string", "format": "date-time" },
+          "data_updated_at": { "type": "string", "format": "date-time" }
         }
       },
       "Error": {

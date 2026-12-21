@@ -97,8 +97,11 @@ curl http://localhost:8080/api/v1/metadata
 curl http://localhost:8080/healthz
 ```
 
-Metadata includes record and province counts, source URL, successful load time,
-last refresh time, and the last refresh error, if any. The health endpoint
+Metadata includes record and province counts, source URL, `data_updated_at`
+(when the upstream dataset was last updated), successful load time, last refresh
+time, and the last refresh error, if any. The upstream timestamp is read from
+the source's `Last-Modified` header and falls back to the timestamp embedded in
+the archive. The health endpoint includes the same data update timestamp and
 returns `503` only while no valid data is loaded.
 
 ## Configuration

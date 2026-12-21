@@ -31,6 +31,7 @@ type snapshot struct {
 	byCallsign     map[string]int
 	provinceCounts map[string]int
 	loadedAt       time.Time
+	dataUpdatedAt  *time.Time
 }
 
 type Store struct {
@@ -49,7 +50,7 @@ func NewStore(sourceURL string) *Store {
 	return &Store{sourceURL: sourceURL}
 }
 
-func (s *Store) Replace(records []Record, loadedAt time.Time) {
+func (s *Store) Replace(records []Record, loadedAt time.Time, dataUpdatedAt ...time.Time) {
 	byCallsign := make(map[string]int, len(records))
 	provinceCounts := make(map[string]int)
 	for index := range records {
@@ -58,12 +59,17 @@ func (s *Store) Replace(records []Record, loadedAt time.Time) {
 			provinceCounts[records[index].Province]++
 		}
 	}
-	s.current.Store(&snapshot{
+	data := &snapshot{
 		records:        records,
 		byCallsign:     byCallsign,
 		provinceCounts: provinceCounts,
 		loadedAt:       loadedAt,
-	})
+	}
+	if len(dataUpdatedAt) > 0 && !dataUpdatedAt[0].IsZero() {
+		updatedAt := dataUpdatedAt[0].UTC()
+		data.dataUpdatedAt = &updatedAt
+	}
+	s.current.Store(data)
 	s.refreshAt.Store(loadedAt.UnixNano())
 	s.errorMu.Store(nil)
 }
@@ -158,6 +164,7 @@ func (s *Store) Metadata() Metadata {
 		metadata.RecordCount = len(data.records)
 		metadata.ProvinceCounts = data.provinceCounts
 		metadata.LoadedAt = data.loadedAt
+		metadata.DataUpdatedAt = data.dataUpdatedAt
 	}
 	if value := s.refreshAt.Load(); value != 0 {
 		metadata.LastRefreshAt = time.Unix(0, value).UTC()

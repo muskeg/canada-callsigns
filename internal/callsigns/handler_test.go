@@ -57,6 +57,36 @@ func TestHealthEndpointWhenNotLoaded(t *testing.T) {
 	}
 }
 
+func TestMetadataEndpointReportsDataUpdateTime(t *testing.T) {
+	updatedAt := time.Date(2026, time.December, 20, 9, 30, 0, 0, time.UTC)
+	store := populatedStore(t)
+	metadata := store.Metadata()
+	store.Replace(populatedRecords(t), metadata.LoadedAt, updatedAt)
+
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/metadata", nil)
+	response := httptest.NewRecorder()
+	Handler{Store: store}.Routes().ServeHTTP(response, request)
+
+	var body struct {
+		DataUpdatedAt time.Time `json:"data_updated_at"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if !body.DataUpdatedAt.Equal(updatedAt) {
+		t.Errorf("data_updated_at = %v, want %v", body.DataUpdatedAt, updatedAt)
+	}
+}
+
+func populatedRecords(t *testing.T) []Record {
+	t.Helper()
+	records, err := parseRecords(strings.NewReader(sampleData))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return records
+}
+
 func TestOpenAPIEndpoint(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/openapi.json", nil)
 	response := httptest.NewRecorder()
