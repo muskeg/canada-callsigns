@@ -56,3 +56,47 @@ func TestHealthEndpointWhenNotLoaded(t *testing.T) {
 		t.Fatalf("status = %d, want 503", response.Code)
 	}
 }
+
+func TestOpenAPIEndpoint(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/openapi.json", nil)
+	response := httptest.NewRecorder()
+	Handler{Store: NewStore("https://example.test/data.zip")}.Routes().ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", response.Code)
+	}
+	if response.Header().Get("Access-Control-Allow-Origin") != "*" {
+		t.Fatal("OpenAPI response does not allow public cross-origin access")
+	}
+	var document struct {
+		OpenAPI string                     `json:"openapi"`
+		Paths   map[string]json.RawMessage `json:"paths"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&document); err != nil {
+		t.Fatalf("decode OpenAPI document: %v", err)
+	}
+	if document.OpenAPI != "3.1.0" {
+		t.Errorf("OpenAPI version = %q, want 3.1.0", document.OpenAPI)
+	}
+	for _, path := range []string{"/api/v1/callsigns", "/api/v1/callsigns/{callsign}", "/openapi.json"} {
+		if _, ok := document.Paths[path]; !ok {
+			t.Errorf("OpenAPI document missing path %q", path)
+		}
+	}
+}
+
+func TestDocsEndpoint(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/docs", nil)
+	response := httptest.NewRecorder()
+	Handler{Store: NewStore("https://example.test/data.zip")}.Routes().ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", response.Code)
+	}
+	if contentType := response.Header().Get("Content-Type"); !strings.HasPrefix(contentType, "text/html") {
+		t.Errorf("Content-Type = %q, want text/html", contentType)
+	}
+	if !strings.Contains(response.Body.String(), "/openapi.json") {
+		t.Error("documentation page does not link to the OpenAPI document")
+	}
+}

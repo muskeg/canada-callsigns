@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Canada Callsigns API</title>
+    <style>
+      body {
+        max-width: 48rem;
+        margin: 4rem auto;
+        padding: 0 1.25rem;
+        color: #172033;
+        font: 16px/1.6 system-ui, sans-serif;
+      }
+      h1 { line-height: 1.2; }
+      code, pre {
+        border-radius: 0.3rem;
+        background: #f1f4f8;
+      }
+      code { padding: 0.15rem 0.35rem; }
+      pre { padding: 1rem; overflow: auto; }
+      a { color: #005ea8; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Canada Callsigns API</h1>
+      <p>Browse Canadian amateur radio callsign records by exact callsign or by person, location, club, postal code, and qualification.</p>
+      <p><a href="/openapi.json">Download the OpenAPI 3.1 specification</a> and import it into Swagger UI, Postman, Bruno, or another OpenAPI client.</p>
+      <h2>Examples</h2>
+      <pre>GET /api/v1/callsigns/VA1AA
+GET /api/v1/callsigns?province=NS&amp;city=Halifax&amp;limit=20
+GET /api/v1/metadata
+GET /healthz</pre>
+    </main>
+  </body>
+</html>

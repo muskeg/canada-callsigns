@@ -1,6 +1,7 @@
 package callsigns
 
 import (
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -8,6 +9,12 @@ import (
 	"strconv"
 	"strings"
 )
+
+//go:embed openapi.json
+var openAPIDocument []byte
+
+//go:embed docs.html
+var docsPage []byte
 
 const (
 	defaultLimit = 50
@@ -20,11 +27,26 @@ type Handler struct {
 
 func (h Handler) Routes() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /docs", h.docs)
+	mux.HandleFunc("GET /openapi.json", h.openAPI)
 	mux.HandleFunc("GET /healthz", h.health)
 	mux.HandleFunc("GET /api/v1/callsigns", h.list)
 	mux.HandleFunc("GET /api/v1/callsigns/{callsign}", h.lookup)
 	mux.HandleFunc("GET /api/v1/metadata", h.metadata)
 	return mux
+}
+
+func (h Handler) docs(writer http.ResponseWriter, _ *http.Request) {
+	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
+	writer.WriteHeader(http.StatusOK)
+	_, _ = writer.Write(docsPage)
+}
+
+func (h Handler) openAPI(writer http.ResponseWriter, _ *http.Request) {
+	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
+	writer.Header().Set("Access-Control-Allow-Origin", "*")
+	writer.WriteHeader(http.StatusOK)
+	_, _ = writer.Write(openAPIDocument)
 }
 
 func (h Handler) lookup(writer http.ResponseWriter, request *http.Request) {

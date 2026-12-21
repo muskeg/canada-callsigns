@@ -1,0 +1,312 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Canada Callsigns API",
+    "version": "1.0.0",
+    "description": "Search the Canadian amateur radio callsign dataset published by Innovation, Science and Economic Development Canada. The service refreshes the upstream dataset daily and keeps the latest successful snapshot in memory."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Current deployment"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Callsigns",
+      "description": "Look up and search amateur radio callsigns."
+    },
+    {
+      "name": "Operations",
+      "description": "Dataset metadata and service health."
+    }
+  ],
+  "paths": {
+    "/api/v1/callsigns": {
+      "get": {
+        "tags": ["Callsigns"],
+        "summary": "Search callsigns",
+        "operationId": "searchCallsigns",
+        "description": "Search and filter callsign records. Text filters are case-insensitive substring matches unless noted otherwise. Multiple supplied filters are combined with AND.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Case-insensitive substring search across callsign, personal contact/address, postal code, and club fields.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "callsign",
+            "in": "query",
+            "description": "Callsign substring.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Given-name or surname substring.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "description": "Personal city substring.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "province",
+            "in": "query",
+            "description": "Exact personal province code.",
+            "schema": { "type": "string", "examples": ["ON", "QC", "BC"] }
+          },
+          {
+            "name": "postal_code",
+            "in": "query",
+            "description": "Personal postal/ZIP code prefix.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "club",
+            "in": "query",
+            "description": "Club-name substring across both club-name fields.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "qualification",
+            "in": "query",
+            "description": "Require the named qualification to be present: A (basic), B (5 WPM), C (12 WPM), D (advanced), or E (basic with honours).",
+            "schema": {
+              "type": "string",
+              "enum": ["A", "B", "C", "D", "E"]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum records to return.",
+            "schema": { "type": "integer", "minimum": 0, "maximum": 500, "default": 50 }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Zero-based offset into matching records.",
+            "schema": { "type": "integer", "minimum": 0, "maximum": 1000000, "default": 0 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of matching records.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SearchResult" }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      }
+    },
+    "/api/v1/callsigns/{callsign}": {
+      "get": {
+        "tags": ["Callsigns"],
+        "summary": "Look up one callsign",
+        "operationId": "getCallsign",
+        "parameters": [
+          {
+            "name": "callsign",
+            "in": "path",
+            "required": true,
+            "description": "Exact callsign. Matching is case-insensitive.",
+            "schema": { "type": "string", "examples": ["VA1AA"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The matching callsign record.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Callsign" }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/metadata": {
+      "get": {
+        "tags": ["Operations"],
+        "summary": "Get dataset metadata",
+        "operationId": "getMetadata",
+        "responses": {
+          "200": {
+            "description": "Current dataset and refresh metadata.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Metadata" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": ["Operations"],
+        "summary": "Check service health",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "A valid dataset is loaded.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Health" }
+              }
+            }
+          },
+          "503": {
+            "description": "The service is waiting for its first valid dataset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status"],
+                  "properties": {
+                    "status": { "type": "string", "const": "starting" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "tags": ["Operations"],
+        "summary": "Get the OpenAPI document",
+        "operationId": "getOpenAPI",
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1 document.",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Callsign": {
+        "type": "object",
+        "required": ["callsign", "first_name", "surname"],
+        "properties": {
+          "callsign": { "type": "string", "examples": ["VA1AA"] },
+          "first_name": { "type": "string" },
+          "surname": { "type": "string" },
+          "address_line": { "type": "string" },
+          "city": { "type": "string" },
+          "province": { "type": "string" },
+          "postal_code": { "type": "string" },
+          "qual_a": { "type": "string", "description": "Basic qualification marker." },
+          "qual_b": { "type": "string", "description": "5 WPM qualification marker." },
+          "qual_c": { "type": "string", "description": "12 WPM qualification marker." },
+          "qual_d": { "type": "string", "description": "Advanced qualification marker." },
+          "qual_e": { "type": "string", "description": "Basic with honours qualification marker." },
+          "club_name": { "type": "string" },
+          "club_name_2": { "type": "string" },
+          "club_address": { "type": "string" },
+          "club_city": { "type": "string" },
+          "club_province": { "type": "string" },
+          "club_postal_code": { "type": "string" }
+        }
+      },
+      "SearchResult": {
+        "type": "object",
+        "required": ["records", "total", "limit", "offset"],
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Callsign" }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Total number of records matching all filters."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      },
+      "Metadata": {
+        "type": "object",
+        "required": ["record_count", "province_counts", "source_url", "loaded_at", "last_refresh_at", "refresh_in_progress"],
+        "properties": {
+          "record_count": { "type": "integer", "minimum": 0 },
+          "province_counts": {
+            "type": "object",
+            "additionalProperties": { "type": "integer", "minimum": 0 }
+          },
+          "source_url": { "type": "string", "format": "uri" },
+          "loaded_at": { "type": "string", "format": "date-time" },
+          "last_refresh_at": { "type": "string", "format": "date-time" },
+          "last_refresh_error": { "type": "string" },
+          "refresh_in_progress": { "type": "boolean" }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": ["status", "record_count", "data_loaded_at"],
+        "properties": {
+          "status": { "type": "string", "const": "ok" },
+          "record_count": { "type": "integer", "minimum": 0 },
+          "data_loaded_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": { "type": "string" }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "The request contains an invalid query parameter or path.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "The requested callsign does not exist.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      }
+    }
+  }
+}

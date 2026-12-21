@@ -50,6 +50,12 @@ startup-probe failure time for the ISED download. The image runs as UID/GID
 
 ## API
 
+The public OpenAPI 3.1 specification is available at
+`http://localhost:8080/openapi.json`. A human-readable landing page is available
+at `http://localhost:8080/docs`; it links to the machine-readable specification
+for import into Swagger UI, Postman, Bruno, and other OpenAPI clients. The
+specification endpoint permits cross-origin reads.
+
 ### Lookup one callsign
 
 ```bash
