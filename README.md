@@ -42,14 +42,27 @@ The default host port is `8080`; override it when needed with
 GitHub Actions builds images for `linux/amd64` and `linux/arm64`, runs the test
 suite on pull requests, and publishes images to
 `ghcr.io/muskeg/canada-callsigns` from `main` and version tags. Published images
-also receive a short commit SHA tag. The package owner must allow Actions to
+also receive an immutable commit SHA tag. The package owner must allow Actions to
 publish packages and the repository's package visibility must be appropriate
 for the Kubernetes cluster. Private images require an `imagePullSecret`.
 
-In Kubernetes, use `/healthz` for readiness and liveness probes. The service
-does not listen until its initial dataset load succeeds, so allow enough
-startup-probe failure time for the ISED download. The image runs as UID/GID
-`10001`.
+Kubernetes manifests are in [`deploy/kubernetes`](deploy/kubernetes). Apply them
+with:
+
+```bash
+kubectl apply -k deploy/kubernetes
+```
+
+The Kustomization targets the `canada-callsigns` namespace and creates a
+Deployment and Service. The service does not listen until its initial dataset
+load succeeds, so the startup probe allows up to three and a half minutes for
+the ISED download. The image runs as UID/GID `10001`.
+
+As in the Squawk deployment, the GitHub Actions workflow publishes images from
+`main` with immutable `sha-<commit>` tags, then pins the Kubernetes Deployment
+to the published image so a GitOps deployment notices the change. The namespace,
+ingress, Argo CD registration, and any image pull secret remain the
+responsibility of the cluster configuration.
 
 ## API
 

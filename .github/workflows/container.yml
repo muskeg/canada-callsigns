@@ -43,7 +43,7 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       packages: write
     steps:
       - name: Check out repository
@@ -74,7 +74,7 @@ jobs:
             type=ref,event=tag
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=sha,format=short
+            type=sha,format=long,prefix=sha-
 
       - name: Build and publish
         uses: docker/build-push-action@v6
@@ -87,3 +87,19 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
           provenance: mode=max
+
+      - name: Pin Kubernetes deployment to this image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          IMAGE_TAG: sha-${{ github.sha }}
+        run: |
+          sed -i "s#image: ghcr.io/muskeg/canada-callsigns:.*#image: ghcr.io/muskeg/canada-callsigns:${IMAGE_TAG}#" deploy/kubernetes/deployment.yaml
+          if git diff --quiet -- deploy/kubernetes/deployment.yaml; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deploy/kubernetes/deployment.yaml
+          git commit -m "chore(deploy): promote canada-callsigns image ${IMAGE_TAG}" \
+            -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
+          git push
