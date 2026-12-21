@@ -69,14 +69,27 @@ func TestOpenAPIEndpoint(t *testing.T) {
 		t.Fatal("OpenAPI response does not allow public cross-origin access")
 	}
 	var document struct {
-		OpenAPI string                     `json:"openapi"`
-		Paths   map[string]json.RawMessage `json:"paths"`
+		OpenAPI string `json:"openapi"`
+		Info    struct {
+			Description string `json:"description"`
+		} `json:"info"`
+		Paths map[string]json.RawMessage `json:"paths"`
 	}
 	if err := json.NewDecoder(response.Body).Decode(&document); err != nil {
 		t.Fatalf("decode OpenAPI document: %v", err)
 	}
 	if document.OpenAPI != "3.1.0" {
 		t.Errorf("OpenAPI version = %q, want 3.1.0", document.OpenAPI)
+	}
+	for _, attribution := range []string{
+		"Open Government Licence – Canada",
+		"open.canada.ca/en/open-government-licence-canada",
+		"Innovation, Science and Economic Development Canada (ISED)",
+		"amateur-radio-operator-certificate-services",
+	} {
+		if !strings.Contains(document.Info.Description, attribution) {
+			t.Errorf("OpenAPI description missing attribution %q", attribution)
+		}
 	}
 	for _, path := range []string{"/api/v1/callsigns", "/api/v1/callsigns/{callsign}", "/openapi.json"} {
 		if _, ok := document.Paths[path]; !ok {
@@ -98,5 +111,15 @@ func TestDocsEndpoint(t *testing.T) {
 	}
 	if !strings.Contains(response.Body.String(), "/openapi.json") {
 		t.Error("documentation page does not link to the OpenAPI document")
+	}
+	for _, attribution := range []string{
+		"Open Government Licence – Canada",
+		"open.canada.ca/en/open-government-licence-canada",
+		"Innovation, Science and Economic Development Canada (ISED)",
+		"amateur-radio-operator-certificate-services",
+	} {
+		if !strings.Contains(response.Body.String(), attribution) {
+			t.Errorf("documentation page missing attribution %q", attribution)
+		}
 	}
 }

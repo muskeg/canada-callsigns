@@ -3,7 +3,7 @@
   "info": {
     "title": "Canada Callsigns API",
     "version": "1.0.0",
-    "description": "Search the Canadian amateur radio callsign dataset published by Innovation, Science and Economic Development Canada. The service refreshes the upstream dataset daily and keeps the latest successful snapshot in memory."
+    "description": "Search the Canadian amateur radio callsign dataset. The service refreshes the upstream dataset daily and keeps the latest successful snapshot in memory.\n\n**Data Source & Attribution:** Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada), provided by [Innovation, Science and Economic Development Canada (ISED)](https://ised-isde.canada.ca/site/spectrum-management-telecommunications/en/radiocommunications/amateur-radio-service/amateur-radio-operator-certificate-services)."
   },
   "servers": [
     {

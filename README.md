@@ -5,6 +5,9 @@ Development Canada amateur radio callsign file daily and serves it from memory.
 A successful refresh atomically replaces the previous data; a failed refresh
 leaves the last valid snapshot available.
 
+> **Data Source & Attribution:**
+> Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada), provided by [Innovation, Science and Economic Development Canada (ISED)](https://ised-isde.canada.ca/site/spectrum-management-telecommunications/en/radiocommunications/amateur-radio-service/amateur-radio-operator-certificate-services).
+
 The downloader uses `curl` when available because the ISED host rejects Go's
 current default TLS client fingerprint. It falls back to the standard Go HTTP
 client when `curl` is not installed.
