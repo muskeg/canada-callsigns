@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: canada-callsigns
-          image: ghcr.io/muskeg/canada-callsigns:sha-0f9ce2b8773e22f8b93c390d6bdcac986bbc0da2
+          image: ghcr.io/muskeg/canada-callsigns:sha-814b186b740804f7a6062a9557e339ca3423a56c
           ports:
             - name: http
               containerPort: 8080
