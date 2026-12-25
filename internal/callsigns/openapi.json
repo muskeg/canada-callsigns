@@ -210,7 +210,7 @@
     "schemas": {
       "Callsign": {
         "type": "object",
-        "required": ["callsign", "first_name", "surname"],
+        "required": ["callsign", "first_name", "surname", "qualifications"],
         "properties": {
           "callsign": { "type": "string", "examples": ["VA1AA"] },
           "first_name": { "type": "string" },
@@ -224,12 +224,37 @@
           "qual_c": { "type": "string", "description": "12 WPM qualification marker." },
           "qual_d": { "type": "string", "description": "Advanced qualification marker." },
           "qual_e": { "type": "string", "description": "Basic with honours qualification marker." },
+          "qualifications": {
+            "type": "array",
+            "description": "Qualifications held by the operator, normalized into stable codes and display names.",
+            "items": { "$ref": "#/components/schemas/Qualification" }
+          },
           "club_name": { "type": "string" },
           "club_name_2": { "type": "string" },
           "club_address": { "type": "string" },
           "club_city": { "type": "string" },
           "club_province": { "type": "string" },
           "club_postal_code": { "type": "string" }
+        }
+      },
+      "Qualification": {
+        "type": "object",
+        "required": ["code", "name"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": ["A", "B", "C", "D", "E"]
+          },
+          "name": {
+            "type": "string",
+            "enum": [
+              "Basic Qualification",
+              "5 WPM Qualification",
+              "12 WPM Qualification",
+              "Advanced Qualification",
+              "Basic with Honours"
+            ]
+          }
         }
       },
       "SearchResult": {

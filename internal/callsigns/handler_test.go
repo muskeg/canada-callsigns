@@ -35,6 +35,19 @@ func TestLookupEndpoint(t *testing.T) {
 	if record.Callsign != "VA1AA" {
 		t.Errorf("callsign = %q, want VA1AA", record.Callsign)
 	}
+	wantQualifications := []Qualification{
+		{Code: "A", Name: "Basic Qualification"},
+		{Code: "C", Name: "12 WPM Qualification"},
+		{Code: "D", Name: "Advanced Qualification"},
+	}
+	if len(record.Qualifications) != len(wantQualifications) {
+		t.Fatalf("qualifications = %+v, want %+v", record.Qualifications, wantQualifications)
+	}
+	for index, qualification := range wantQualifications {
+		if record.Qualifications[index] != qualification {
+			t.Errorf("qualification %d = %+v, want %+v", index, record.Qualifications[index], qualification)
+		}
+	}
 }
 
 func TestListEndpointValidatesParameters(t *testing.T) {

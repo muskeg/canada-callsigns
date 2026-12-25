@@ -24,6 +24,46 @@ func TestParseRecords(t *testing.T) {
 	if records[0].ClubName != "Some Club" || records[0].ClubProvince != "NS" {
 		t.Errorf("club fields not parsed: %+v", records[0])
 	}
+	wantQualifications := []Qualification{
+		{Code: "A", Name: "Basic Qualification"},
+		{Code: "C", Name: "12 WPM Qualification"},
+		{Code: "D", Name: "Advanced Qualification"},
+	}
+	if len(records[0].Qualifications) != len(wantQualifications) {
+		t.Fatalf("qualifications = %+v, want %+v", records[0].Qualifications, wantQualifications)
+	}
+	for index, qualification := range wantQualifications {
+		if records[0].Qualifications[index] != qualification {
+			t.Errorf("qualification %d = %+v, want %+v", index, records[0].Qualifications[index], qualification)
+		}
+	}
+}
+
+func TestQualificationsForMapsEveryCode(t *testing.T) {
+	record := Record{
+		QualA: "A",
+		QualB: "B",
+		QualC: "C",
+		QualD: "D",
+		QualE: "E",
+	}
+	want := []Qualification{
+		{Code: "A", Name: "Basic Qualification"},
+		{Code: "B", Name: "5 WPM Qualification"},
+		{Code: "C", Name: "12 WPM Qualification"},
+		{Code: "D", Name: "Advanced Qualification"},
+		{Code: "E", Name: "Basic with Honours"},
+	}
+
+	got := qualificationsFor(record)
+	if len(got) != len(want) {
+		t.Fatalf("qualificationsFor() = %+v, want %+v", got, want)
+	}
+	for index := range want {
+		if got[index] != want[index] {
+			t.Errorf("qualificationsFor()[%d] = %+v, want %+v", index, got[index], want[index])
+		}
+	}
 }
 
 func TestParseRecordsRejectsInvalidHeader(t *testing.T) {

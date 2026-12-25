@@ -79,6 +79,20 @@ curl http://localhost:8080/api/v1/callsigns/VA1AA
 ```
 
 The callsign lookup is case-insensitive and returns `404` when it is absent.
+Each record includes the original `qual_a` through `qual_e` markers and a
+normalized `qualifications` array for clients:
+
+```json
+"qualifications": [
+  { "code": "A", "name": "Basic Qualification" },
+  { "code": "C", "name": "12 WPM Qualification" },
+  { "code": "D", "name": "Advanced Qualification" }
+]
+```
+
+The qualification codes are `A` (Basic Qualification), `B` (5 WPM
+Qualification), `C` (12 WPM Qualification), `D` (Advanced Qualification), and
+`E` (Basic with Honours).
 
 ### Search and paginate
 

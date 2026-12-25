@@ -54,6 +54,7 @@ func (s *Store) Replace(records []Record, loadedAt time.Time, dataUpdatedAt ...t
 	byCallsign := make(map[string]int, len(records))
 	provinceCounts := make(map[string]int)
 	for index := range records {
+		records[index].Qualifications = qualificationsFor(records[index])
 		byCallsign[records[index].Callsign] = index
 		if records[index].Province != "" {
 			provinceCounts[records[index].Province]++

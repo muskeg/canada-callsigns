@@ -68,6 +68,7 @@ func parseRecords(reader io.Reader) ([]Record, error) {
 		if record.Callsign == "" {
 			return nil, fmt.Errorf("parse line %d: callsign is empty", line)
 		}
+		record.Qualifications = qualificationsFor(record)
 		records = append(records, record)
 	}
 	if err := scanner.Err(); err != nil {
